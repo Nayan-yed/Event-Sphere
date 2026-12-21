@@ -1,0 +1,36 @@
+%% EventSphere — PROPOSED FUTURE AWS ARCHITECTURE (Not Currently Deployed)
+flowchart LR
+    subgraph Clients["Clients"]
+        WebApp["EventSphere Web App\n(React + Vite SPA)"]
+    end
+
+    subgraph Security["Identity & Edge (Proposed)"]
+        Cognito["Amazon Cognito\n(User Auth & RBAC)"]
+        APIGW["Amazon API Gateway\n(HTTP API & Rate Limiting)"]
+    end
+
+    subgraph Compute["Serverless Compute (Proposed)"]
+        Lambda["AWS Lambda\n(Express / Serverless Handlers)"]
+    end
+
+    subgraph Data["Managed Storage (Proposed)"]
+        DynamoDB["Amazon DynamoDB\n(Events & Registrations Tables)"]
+        S3["Amazon S3\n(Event Posters & Media)"]
+    end
+
+    subgraph Async["Events, Notifications & Observability (Proposed)"]
+        EventBridge["Amazon EventBridge\n(Domain Event Bus)"]
+        SNS["Amazon SNS\n(Ticket & Reminder Notifications)"]
+        CloudWatch["Amazon CloudWatch\n(Logs, Metrics & Alarms)"]
+    end
+
+    WebApp --> Cognito
+    WebApp --> APIGW
+    Cognito -.->|"JWT Authorizer"| APIGW
+    APIGW --> Lambda
+    Lambda --> DynamoDB
+    Lambda --> S3
+    Lambda --> EventBridge
+    EventBridge --> SNS
+    Lambda -.-> CloudWatch
+    APIGW -.-> CloudWatch

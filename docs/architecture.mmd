@@ -1,0 +1,42 @@
+%% EventSphere — Current Local Architecture (Editable Mermaid Source)
+flowchart LR
+    subgraph Users["Users"]
+        Attendee["Attendee\n(Browse, Register, QR Pass)"]
+        Organizer["Organizer\n(Manage, Analytics, Check-In)"]
+    end
+
+    subgraph Frontend["Frontend (React 19 + TypeScript + Vite + React Router)"]
+        Discovery["Event Discovery\n& Details"]
+        Registration["Event Registration\n& Digital QR Tickets (qrcode)"]
+        Dashboard["Organizer Dashboard\n(Recharts) & Event CRUD"]
+        Scanner["QR Check-In Scanner\n(html5-qrcode + Manual ID)"]
+    end
+
+    subgraph Backend["Backend REST API (Node.js + Express + TypeScript)"]
+        Middleware["Organizer Key Middleware\n(requireOrganizer / x-organizer-key)\n& Multer Upload"]
+        Routes["Express Routes\n& Controllers"]
+        Validation["Zod Schema Validation\n& Magic-Byte Image Check"]
+        Services["Business Services\n(Event, Registration,\nOrganizer, CheckIn)"]
+        Interfaces["Repository & File Storage Interfaces\n(IEventRepository, IRegistrationRepository,\nIFileStorageAdapter)"]
+    end
+
+    subgraph Storage["Current Local Storage (Active)"]
+        LocalDB["Local JSON Database\nLocalJsonStore\n(backend/data/eventsphere-db.json)"]
+        LocalFS["Local Filesystem Storage\nLocalFileStorageAdapter\n(backend/uploads/)"]
+    end
+
+    Attendee --> Discovery
+    Attendee --> Registration
+    Organizer --> Dashboard
+    Organizer --> Scanner
+
+    Discovery --> Routes
+    Registration --> Routes
+    Dashboard --> Middleware
+    Scanner --> Middleware
+    Middleware --> Routes
+    Routes --> Validation
+    Validation --> Services
+    Services --> Interfaces
+    Interfaces --> LocalDB
+    Interfaces --> LocalFS
