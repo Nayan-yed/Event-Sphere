@@ -29,16 +29,14 @@ export function MainLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
-  const [keyModalReason, setKeyModalReason] = useState<string | undefined>(undefined);
+  const [keyModalError, setKeyModalError] = useState<string | undefined>(undefined);
   const [hasKey, setHasKey] = useState(() => Boolean(getOrganizerKey()));
   const [authEpoch, setAuthEpoch] = useState(0);
 
   useEffect(() => {
     const onUnauthorized = () => {
       setHasKey(false);
-      setKeyModalReason(
-        'Your organizer request returned HTTP 401. Please enter the valid server ORGANIZER_KEY.',
-      );
+      setKeyModalError('Your organizer access needs to be verified. Please enter your access key.');
       setKeyModalOpen(true);
     };
     const onKeyUpdated = () => {
@@ -54,9 +52,7 @@ export function MainLayout() {
 
   useEffect(() => {
     if (location.pathname.startsWith('/organizer') && !getOrganizerKey()) {
-      setKeyModalReason(
-        'Organizer routes require the server-configured ORGANIZER_KEY (temporary shared-key protection).',
-      );
+      setKeyModalError(undefined);
       setKeyModalOpen(true);
     }
   }, [location.pathname]);
@@ -128,7 +124,7 @@ export function MainLayout() {
               <button
                 type="button"
                 onClick={() => {
-                  setKeyModalReason(undefined);
+                  setKeyModalError(undefined);
                   setKeyModalOpen(true);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -136,10 +132,10 @@ export function MainLayout() {
                     ? 'border-emerald-500/35 bg-emerald-950/40 text-emerald-200 hover:border-emerald-400/60'
                     : 'border-amber-500/35 bg-amber-950/30 text-amber-200 hover:border-amber-400/60'
                 }`}
-                title="Temporary Shared Organizer Key (Non-Production)"
+                title="Organizer Access"
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                <span>{hasKey ? 'Key Set' : 'Org Key'}</span>
+                <span>{hasKey ? 'Access Active' : 'Organizer Access'}</span>
               </button>
 
               <button
@@ -329,7 +325,7 @@ export function MainLayout() {
       <RoleSwitcherModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
       <OrganizerKeyModal
         open={keyModalOpen}
-        reason={keyModalReason}
+        initialError={keyModalError}
         onClose={() => setKeyModalOpen(false)}
         onSaved={() => {
           setHasKey(Boolean(getOrganizerKey()));
