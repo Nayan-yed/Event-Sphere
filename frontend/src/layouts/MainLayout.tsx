@@ -333,7 +333,7 @@ export function MainLayout() {
         onClose={() => setKeyModalOpen(false)}
         onSaved={() => {
           setHasKey(Boolean(getOrganizerKey()));
-          setAuthEpoch((n) => n + 1);
+          if (!location.pathname.endsWith('/new')) setAuthEpoch((n) => n + 1);
         }}
       />
     </div>
