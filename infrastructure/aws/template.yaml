@@ -1,0 +1,129 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  EventSphere — Universal Event Management Platform (AWS Serverless Blueprint).
+  Prepared for future AWS deployment (Lambda + API Gateway + DynamoDB + S3).
+  NOT required for running the local application.
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 512
+    Runtime: nodejs22.x
+    Environment:
+      Variables:
+        NODE_ENV: production
+        STORAGE_PROVIDER: dynamodb
+        FILE_STORAGE_PROVIDER: s3
+        DYNAMODB_EVENTS_TABLE: !Ref EventsTable
+        DYNAMODB_REGISTRATIONS_TABLE: !Ref RegistrationsTable
+        S3_BUCKET_NAME: !Ref PostersBucket
+
+Resources:
+  EventSphereApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  EventSphereFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../../backend/dist
+      Handler: lambda.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RegistrationsTable
+        - S3CrudPolicy:
+            BucketName: !Ref PostersBucket
+      Events:
+        ApiProxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EventSphereApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: eventsphere-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  RegistrationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: eventsphere-registrations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: eventId
+          AttributeType: S
+        - AttributeName: attendeeEmail
+          AttributeType: S
+        - AttributeName: createdAt
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: EventIdIndex
+          KeySchema:
+            - AttributeName: eventId
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: AttendeeEmailIndex
+          KeySchema:
+            - AttributeName: attendeeEmail
+              KeyType: HASH
+            - AttributeName: createdAt
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  PostersBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods:
+              - GET
+              - PUT
+              - POST
+            AllowedOrigins:
+              - "*"
+            AllowedHeaders:
+              - "*"
+
+Outputs:
+  ApiEndpoint:
+    Description: Amazon API Gateway HTTP API endpoint
+    Value: !Sub "https://${EventSphereApi}.execute-api.${AWS::Region}.amazonaws.com"
+  EventsTableName:
+    Value: !Ref EventsTable
+  RegistrationsTableName:
+    Value: !Ref RegistrationsTable
+  PostersBucketName:
+    Value: !Ref PostersBucket

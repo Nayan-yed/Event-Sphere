@@ -1,0 +1,9 @@
+# Optional local DynamoDB service for testing AWS DynamoDB integration locally.
+# The default EventSphere local demo uses the built-in LocalJsonStore and does NOT require Docker.
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: eventsphere-dynamodb-local
+    ports:
+      - "8000:8000"
+    command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
