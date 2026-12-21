@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   Compass,
@@ -11,15 +11,55 @@ import {
   X,
   UserCheck,
   CalendarRange,
+  KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { RoleSwitcherModal } from '../components/RoleSwitcherModal';
+import { OrganizerKeyModal } from '../components/OrganizerKeyModal';
+import {
+  getOrganizerKey,
+  ORGANIZER_KEY_UPDATED_EVENT,
+  ORGANIZER_UNAUTHORIZED_EVENT,
+} from '../services/api';
 
 export function MainLayout() {
   const { user, switchRole } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
+  const [keyModalOpen, setKeyModalOpen] = useState(false);
+  const [keyModalReason, setKeyModalReason] = useState<string | undefined>(undefined);
+  const [hasKey, setHasKey] = useState(() => Boolean(getOrganizerKey()));
+  const [authEpoch, setAuthEpoch] = useState(0);
+
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setHasKey(false);
+      setKeyModalReason(
+        'Your organizer request returned HTTP 401. Please enter the valid server ORGANIZER_KEY.',
+      );
+      setKeyModalOpen(true);
+    };
+    const onKeyUpdated = () => {
+      setHasKey(Boolean(getOrganizerKey()));
+    };
+    window.addEventListener(ORGANIZER_UNAUTHORIZED_EVENT, onUnauthorized);
+    window.addEventListener(ORGANIZER_KEY_UPDATED_EVENT, onKeyUpdated);
+    return () => {
+      window.removeEventListener(ORGANIZER_UNAUTHORIZED_EVENT, onUnauthorized);
+      window.removeEventListener(ORGANIZER_KEY_UPDATED_EVENT, onKeyUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/organizer') && !getOrganizerKey()) {
+      setKeyModalReason(
+        'Organizer routes require the server-configured ORGANIZER_KEY (temporary shared-key protection).',
+      );
+      setKeyModalOpen(true);
+    }
+  }, [location.pathname]);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
@@ -85,6 +125,23 @@ export function MainLayout() {
 
             {/* Right Controls */}
             <div className="hidden md:flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setKeyModalReason(undefined);
+                  setKeyModalOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  hasKey
+                    ? 'border-emerald-500/35 bg-emerald-950/40 text-emerald-200 hover:border-emerald-400/60'
+                    : 'border-amber-500/35 bg-amber-950/30 text-amber-200 hover:border-amber-400/60'
+                }`}
+                title="Temporary Shared Organizer Key (Non-Production)"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>{hasKey ? 'Key Set' : 'Org Key'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setRoleModalOpen(true)}
@@ -194,7 +251,7 @@ export function MainLayout() {
 
       {/* Main Content */}
       <main className="flex-1">
-        <Outlet />
+        <Outlet key={authEpoch} />
       </main>
 
       {/* Footer */}
@@ -270,6 +327,15 @@ export function MainLayout() {
       </footer>
 
       <RoleSwitcherModal open={roleModalOpen} onClose={() => setRoleModalOpen(false)} />
+      <OrganizerKeyModal
+        open={keyModalOpen}
+        reason={keyModalReason}
+        onClose={() => setKeyModalOpen(false)}
+        onSaved={() => {
+          setHasKey(Boolean(getOrganizerKey()));
+          setAuthEpoch((n) => n + 1);
+        }}
+      />
     </div>
   );
 }

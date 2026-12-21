@@ -22,6 +22,7 @@ export function createApp(): Express {
     cors({
       origin: env.corsOrigin.split(',').map((s) => s.trim()),
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-organizer-key'],
     }),
   );
   app.use(express.json({ limit: '2mb' }));

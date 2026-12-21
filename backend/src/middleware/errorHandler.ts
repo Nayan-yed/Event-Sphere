@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 
 export class AppError extends Error {
@@ -34,6 +35,27 @@ export function errorHandler(
         field: issue.path.join('.'),
         message: issue.message,
       })),
+    });
+    return;
+  }
+
+  if (err instanceof multer.MulterError) {
+    res.status(400).json({
+      error: err.message || 'File upload failed',
+      code: err.code || 'UPLOAD_ERROR',
+    });
+    return;
+  }
+
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: string }).type === 'entity.parse.failed'
+  ) {
+    res.status(400).json({
+      error: 'Malformed JSON request body',
+      code: 'INVALID_JSON',
     });
     return;
   }

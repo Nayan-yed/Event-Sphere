@@ -7,6 +7,56 @@ import {
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const ORGANIZER_KEY_STORAGE = 'eventsphere_organizer_key';
+
+export const ORGANIZER_UNAUTHORIZED_EVENT = 'eventsphere:organizer-unauthorized';
+export const ORGANIZER_KEY_UPDATED_EVENT = 'eventsphere:organizer-key-updated';
+
+export function getOrganizerKey(): string {
+  try {
+    return sessionStorage.getItem(ORGANIZER_KEY_STORAGE)?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setOrganizerKey(key: string): void {
+  try {
+    const trimmed = key.trim();
+    if (trimmed) {
+      sessionStorage.setItem(ORGANIZER_KEY_STORAGE, trimmed);
+    } else {
+      sessionStorage.removeItem(ORGANIZER_KEY_STORAGE);
+    }
+    window.dispatchEvent(new CustomEvent(ORGANIZER_KEY_UPDATED_EVENT));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearOrganizerKey(): void {
+  try {
+    sessionStorage.removeItem(ORGANIZER_KEY_STORAGE);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function buildHeaders(init?: RequestInit): HeadersInit {
+  const organizerKey = getOrganizerKey();
+  return {
+    ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+    ...(organizerKey ? { 'x-organizer-key': organizerKey } : {}),
+    ...(init?.headers || {}),
+  };
+}
+
+function handleUnauthorizedResponse(status: number): void {
+  if (status === 401) {
+    clearOrganizerKey();
+    window.dispatchEvent(new CustomEvent(ORGANIZER_UNAUTHORIZED_EVENT));
+  }
+}
 
 export class ApiError extends Error {
   constructor(
@@ -23,15 +73,13 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(init?.headers || {}),
-    },
+    headers: buildHeaders(init),
   });
 
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    handleUnauthorizedResponse(response.status);
     const message =
       data?.details?.[0]?.message || data?.error || data?.message || `Request failed (${response.status})`;
     throw new ApiError(response.status, message, data?.code, data?.details);
@@ -140,10 +188,18 @@ export const api = {
   }): Promise<CheckInResponse> {
     const response = await fetch(`${API_BASE}/checkin`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      handleUnauthorizedResponse(401);
+      throw new ApiError(
+        401,
+        data?.error || 'Organizer authorization required. Please enter the organizer key.',
+        data?.code || 'UNAUTHORIZED',
+      );
+    }
     if (data && typeof data.status === 'string') {
       return data as CheckInResponse;
     }

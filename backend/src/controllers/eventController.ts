@@ -2,6 +2,8 @@ import { NextFunction, Request, Response } from 'express';
 import { EventService } from '../services/eventService.js';
 import { IFileStorageAdapter } from '../repositories/interfaces.js';
 import { createEventSchema, updateEventSchema } from '../utils/validation.js';
+import { isValidOrganizerRequest } from '../middleware/requireOrganizer.js';
+import { AppError } from '../middleware/errorHandler.js';
 
 export class EventController {
   constructor(
@@ -25,6 +27,14 @@ export class EventController {
           ? statusParam
           : 'published';
 
+      if ((status === 'all' || status === 'draft') && !isValidOrganizerRequest(req)) {
+        throw new AppError(
+          401,
+          'Organizer authorization required to view draft or all events.',
+          'UNAUTHORIZED',
+        );
+      }
+
       const events = await this.eventService.listEvents({
         search,
         category,
@@ -41,6 +51,9 @@ export class EventController {
   getEventById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const event = await this.eventService.getEventById(String(req.params.id));
+      if (event.status !== 'published' && !isValidOrganizerRequest(req)) {
+        throw new AppError(404, 'Event not found', 'EVENT_NOT_FOUND');
+      }
       res.json({ event });
     } catch (err) {
       next(err);

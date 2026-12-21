@@ -28,7 +28,7 @@ export class RegistrationService {
     if (duplicate) {
       throw new AppError(
         409,
-        `This email is already registered for "${event.title}". Registration ID: ${duplicate.id}`,
+        `This email is already registered for "${event.title}".`,
         'DUPLICATE_REGISTRATION',
       );
     }

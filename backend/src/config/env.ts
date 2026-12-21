@@ -14,6 +14,7 @@ export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   publicBaseUrl: process.env.PUBLIC_BASE_URL || `http://localhost:${process.env.PORT || 4000}`,
+  organizerKey: (process.env.ORGANIZER_KEY || '').trim(),
   storageProvider: (process.env.STORAGE_PROVIDER || 'local') as 'local' | 'dynamodb',
   fileStorageProvider: (process.env.FILE_STORAGE_PROVIDER || 'local') as 'local' | 's3',
   localDbPath: path.resolve(backendRoot, process.env.LOCAL_DB_PATH || './data/eventsphere-db.json'),

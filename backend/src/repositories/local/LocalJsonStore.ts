@@ -34,18 +34,30 @@ export class LocalJsonStore {
 
     try {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw) as Partial<LocalDatabaseSchema>;
+      const parsed = JSON.parse(raw) as unknown;
+
+      if (
+        typeof parsed !== 'object' ||
+        parsed === null ||
+        !Array.isArray((parsed as Partial<LocalDatabaseSchema>).events) ||
+        !Array.isArray((parsed as Partial<LocalDatabaseSchema>).registrations)
+      ) {
+        throw new Error(
+          'Database JSON structure is invalid (expected an object with "events" and "registrations" arrays).',
+        );
+      }
+
+      const valid = parsed as LocalDatabaseSchema;
       return {
-        events: Array.isArray(parsed.events) ? parsed.events : [],
-        registrations: Array.isArray(parsed.registrations) ? parsed.registrations : [],
+        events: valid.events,
+        registrations: valid.registrations,
       };
-    } catch {
-      const fallback: LocalDatabaseSchema = {
-        events: structuredClone(SEED_EVENTS),
-        registrations: structuredClone(SEED_REGISTRATIONS),
-      };
-      this.writeAtomically(fallback);
-      return fallback;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Failed to load existing local database at "${this.filePath}": ${reason}. ` +
+          `The file was NOT overwritten to prevent data loss. Repair or back up and remove the file before restarting.`,
+      );
     }
   }
 

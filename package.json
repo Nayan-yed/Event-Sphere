@@ -9,6 +9,7 @@
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "verify:api": "node backend/scripts/verify-api.mjs",
     "start:backend": "npm --prefix backend run start",
     "preview:frontend": "npm --prefix frontend run preview"
   },

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { IFileStorageAdapter, StoredFileResult } from '../interfaces.js';
+import { detectVerifiedImageExtension } from '../../utils/imageValidation.js';
 
 export class LocalFileStorageAdapter implements IFileStorageAdapter {
   constructor(private readonly uploadDir: string) {
@@ -15,8 +16,7 @@ export class LocalFileStorageAdapter implements IFileStorageAdapter {
     originalName: string;
     mimeType: string;
   }): Promise<StoredFileResult> {
-    const ext = path.extname(params.originalName || '').toLowerCase() || '.png';
-    const safeExt = ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext) ? ext : '.png';
+    const safeExt = detectVerifiedImageExtension(params.buffer);
     const key = `poster-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${safeExt}`;
     const fullPath = path.join(this.uploadDir, key);
 
